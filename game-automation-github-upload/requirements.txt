@@ -1,0 +1,21 @@
+# 图像识别（模板匹配）
+opencv-contrib-python==4.9.0.80
+numpy==1.26.4
+
+# 文字识别 OCR（中文）
+paddleocr==2.7.3
+paddlepaddle==2.5.2
+
+# 鼠标键盘模拟 + 截图
+pyautogui==0.9.54
+pillow==10.2.0
+mss==9.0.1
+
+# 配置解析
+pyyaml==6.0.1
+
+# 云端账号领取（设备端联网调用云端 RPC）
+requests==2.31.0
+
+# 打包
+pyinstaller==6.3.0

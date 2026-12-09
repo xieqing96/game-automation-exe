@@ -1,0 +1,134 @@
+# ============================================
+# 游戏自动化配置文件
+# 所有可变参数都放这里，改配置不用改代码
+# ============================================
+
+# --- 全局设置 ---
+global:
+  # 游戏窗口分辨率（模板匹配要求固定分辨率，务必统一）
+  screen_width: 1920
+  screen_height: 1080
+  # 识别置信度阈值，0~1，越高越严格。识别不到就调低，误识别就调高
+  match_threshold: 0.85
+  # 每步操作后的等待时间（秒），给游戏反应时间
+  action_delay: 0.5
+  # 单步失败重试次数
+  retry_times: 3
+
+# --- 账号来源说明 ---
+# 账号不再写在这里！每台设备通过 license_tool.py 生成本机专属的 device.license
+# 程序启动时校验设备ID，只登录该设备绑定的账号，实现「一机一号」
+# 详见 README.md「设备与账号绑定」章节
+
+# --- 游戏启动配置 ---
+game:
+  # 真实 exe 路径（不要写桌面快捷方式，写它指向的原文件）
+  # Windows 路径用正斜杠或双反斜杠，避免 \X \T 被当转义符
+  exe_path: "D:/XTLBBCZ/Launch.exe"
+  # 工作目录：留空则自动取 exe 所在目录。多数游戏这样即可
+  working_dir: ""
+  # 启动参数：如 ["-windowed", "-server:1"]，没有就留空 []
+  args: []
+  # 快捷方式（可选兜底）：仅当直接启动 exe 卡在 UAC 授权框时启用
+  # 填桌面快捷方式的完整路径，如 "C:/Users/你的用户名/Desktop/游戏.lnk"
+  shortcut: ""
+  # --- 过场步骤链：启动器→公告→选择大区→选择小区…依次走，每页配一条 ---
+  # 每条步骤：name(名称) / wait_text(等到某文字=到了这页,可留空) /
+  #          click_text(要点掉的按钮文字) / timeout(本步超时秒) / after_click_wait(点后等待秒)
+  # 判据：点击后该按钮文字消失 = 翻页成功；没消失就重试。有更新/无更新都通吃。
+  poll_interval: 2              # 轮询间隔秒
+  intro_timeout: 60             # 单步骤默认超时秒
+  after_click_wait: 2           # 点击后默认等待秒
+  intro_steps:
+    - name: "启动器-点开始"
+      wait_text: ""             # 开始按钮出现即可点，不等"更新成功"（最新版无此提示）
+      click_text: "开始"
+      timeout: 180              # 启动器可能要更新，给足时间
+    - name: "活动公告-下一步"
+      wait_text: "今日活动"      # 等到公告页标志文字出现
+      click_text: "下一步"       # 按钮实际是"下 一 步"，OCR 已忽略空格
+      timeout: 60
+    - name: "选择大区"
+      type: "select_region"      # 读取当前账号 region 字段 → OCR 匹配大区按钮 → 点击 → 确认选择
+      wait_text: "大区列表"      # 大区页独有文字（若 OCR 识别不到，可改为 "推荐服务器"）
+      # 翻页判据：当前页独有文字消失 + 下一页独有文字出现（不要用两页共有的"确认选择"判断）
+      verify_gone_text: ["大区列表", "推荐服务器"]
+      verify_text: "您选择的服务器是"
+      timeout: 60
+    - name: "选择小区"
+      type: "select_sub_area"    # 读取当前账号 sub_area 字段 → OCR 匹配小区按钮 → 点击 → 确认选择
+      wait_text: ""              # 小区页标题是动态大区名，左侧"服务器选择"两页都有，不用它等
+      verify_gone_text: "您选择的服务器是"   # 确认后该行消失=已进入登录页
+      # 若进入登录页后仍显示该行，可改用登录页文字：verify_text: "登录"
+      timeout: 60
+  # 过场结束后等待登录界面。二选一：
+  #   ready_text 填文字（推荐，分辨率无关）；留空则用 ready_template 模板图
+  # 留空且没有对应模板图时，直接用"选择小区"步骤的翻页校验作为就绪依据
+  ready_text: "输入后缀登录"   # 登录页顶部的页签文字，识别到即说明过场结束
+  ready_template: "login_button"
+  ready_timeout: 90
+
+  # 当前阶段只跑登录流程（含角色选择，默认第一个角色）
+  only_login: true
+
+  # --- 登录页输入配置 ---
+  # 输入框不写死坐标：OCR 找「输入账号/输入密码/选择账号后缀」三个标签，
+  # 输入框在标签下方；两标签间距用于推算窗口缩放。OCR 失败才用下面的兜底坐标。
+  login:
+    ready_text: "输入后缀登录"
+    enter_text: "进入游戏"
+    login_timeout: 60
+    enter_timeout: 20
+    # 点击登录页「进入游戏」后应到角色选择页；左侧竖排"角色选择"是独有标志
+    after_login_text: "角色选择"
+    after_login_timeout: 60
+    # 最终进入游戏后的固定等待秒数
+    after_login_wait: 6
+
+    # --- 角色选择（当前默认选第一个角色）---
+    role:
+      # 优先用账号角色列表里的第1个名字 OCR 匹配；匹配不到按下述坐标点第一张卡片
+      prefer_role_name: true
+      name_timeout: 3
+      # 参考角色页(802x632)：进入游戏按钮(690,437)，第一张角色卡片(690,160)
+      first_role: [690, 160]
+      first_role_offset_y: -277       # 相对"进入游戏"按钮的纵向偏移（向下为正）
+      button_gap_ref: 55              # 参考页"进入游戏"与"创建角色"按钮间距，用来推算缩放
+      enter_text: "进入游戏"
+      enter_timeout: 20
+    # type=逐字符输入；paste=剪贴板粘贴（游戏不接收逐字符按键时改用 paste）
+    input_mode: "type"
+    type_interval: 0.01
+    after_input_wait: 0.4
+    dropdown_wait: 0.6
+    # auto=先 OCR 点第 N 项，失败再键盘 Home+Down+Enter；keyboard=直接用键盘
+    suffix_mode: "auto"
+    # 参考截图 1026x800 下的相对偏移与兜底坐标
+    ref_label_gap: 45
+    account_input_offset: 19
+    password_input_offset: 22
+    suffix_dropdown_offset: 20
+    account_input: [446, 241]
+    password_input: [446, 289]
+    suffix_dropdown: [562, 241]
+
+# --- 模板图片：路径对应 templates/ 目录下的截图 ---
+# 截图的做法见 README.md「如何采集模板图」
+templates:
+  login_button: "templates/login_button.png"       # 登录按钮
+  role_select: "templates/role_select.png"          # 角色选择界面标志
+  daily_button: "templates/daily_button.png"        # 日常任务入口
+  confirm_button: "templates/confirm_button.png"    # 确认按钮
+
+# --- OCR 文字锚点：识别到这些文字就触发对应动作 ---
+# 用于按钮无图标、只有文字的场景
+ocr_anchors:
+  - text: "领取奖励"
+    action: click
+  - text: "开始战斗"
+    action: click
+
+# --- 运行模式 ---
+# serial: 单窗口串行（PoC 阶段用这个）
+# parallel: 多开并行（规模化阶段，需先压测）
+run_mode: serial
