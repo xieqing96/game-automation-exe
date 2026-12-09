@@ -1,10 +1,13 @@
 # 图像识别（模板匹配）
-opencv-contrib-python==4.9.0.80
+# 注意：paddleocr==2.7.3 要求 opencv<=4.6.0.66，不能升到 4.9
+opencv-contrib-python==4.6.0.66
 numpy==1.26.4
 
 # 文字识别 OCR（中文）
 paddleocr==2.7.3
 paddlepaddle==2.6.2
+# Windows 下 paddlepaddle 2.6.2 要求 protobuf<=3.20.2，显式 pin 防止被其它依赖拉高
+protobuf==3.20.2
 
 # 鼠标键盘模拟 + 截图
 pyautogui==0.9.54
@@ -19,3 +22,4 @@ requests==2.31.0
 
 # 打包
 pyinstaller==6.3.0
+
