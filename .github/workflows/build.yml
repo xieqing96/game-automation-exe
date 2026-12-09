@@ -1,0 +1,55 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: game-automation-github-upload
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: PyInstaller 打包
+        run: pyinstaller --noconfirm --onedir --name game-automation --collect-all paddleocr --collect-all paddlepaddle --collect-all pyautogui --collect-all mss main.py
+
+      - name: 拷贝运行时文件
+        run: |
+          Copy-Item config.yaml dist\game-automation\ -Force
+          New-Item -ItemType Directory -Force -Path dist\game-automation\templates | Out-Null
+
+      - name: 压缩交付包
+        run: Compress-Archive -Path dist\game-automation\* -DestinationPath game-automation-windows.zip -Force
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-automation-windows
+          path: game-automation-github-upload/game-automation-windows.zip
+          retention-days: 30
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1-${{ github.run_number }}
+          name: game-automation Windows 测试版
+          files: game-automation-github-upload/game-automation-windows.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
