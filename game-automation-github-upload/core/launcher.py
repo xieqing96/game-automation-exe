@@ -117,9 +117,15 @@ class GameLauncher:
 
         start = time.time()
         clicked = False
+        ocr_dumped = False
         while time.time() - start < timeout:
             if not clicked:
                 lines = self.vision._ocr_lines()
+                if not any(self.vision._norm_text(target) == self.vision._norm_text(t) or
+                           (self.vision._norm_text(target) in self.vision._norm_text(t)) for t, _, _ in lines) \
+                        and not ocr_dumped and time.time() - start > 8:
+                    ocr_dumped = True
+                    self._dump_screen_once(name + '(未找到目标)')
                 candidates = []
                 for text, cx, cy in lines:
                     norm = self.vision._norm_text(text)
@@ -154,6 +160,18 @@ class GameLauncher:
         print(f"[过场] {name}：超时，未能完成选择")
         return False
 
+    def _dump_screen_once(self, tag):
+        """诊断：把当前屏幕 OCR 到的文字打到日志（只打一次，避免刷屏）"""
+        print(f"[诊断-{tag}] 当前屏幕识别到的文字：", flush=True)
+        try:
+            lines = self.vision._ocr_lines()
+            if not lines:
+                print("    （未识别到任何文字，可能是黑屏/加载中/窗口未前置）", flush=True)
+            for text, x, y in lines[:60]:
+                print(f"    {text!r} @ ({x},{y})", flush=True)
+        except Exception as e:
+            print(f"    OCR 诊断失败: {e}", flush=True)
+
     def _run_step(self, step):
         """
         执行一个过场步骤：
@@ -187,8 +205,13 @@ class GameLauncher:
         print(f"[过场] {name}：轮询点击 '{click_text}'（最多 {timeout} 秒）…")
         start = time.time()
         attempt = 0
+        ocr_dumped = False
         while time.time() - start < timeout:
             pos = self.vision.ocr_contains(click_text)
+            if not pos and not ocr_dumped and time.time() - start > 8:
+                # 首次 8 秒还没识别到：打印整屏 OCR，方便日志定位"为什么没点"
+                ocr_dumped = True
+                self._dump_screen_once(name)
             if pos:
                 attempt += 1
                 print(f"[过场] {name}：第 {attempt} 次点击 '{click_text}' @ {pos}")
